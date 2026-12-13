@@ -61,6 +61,7 @@ runs:
   using: composite
   steps:
     - name: Ensure dotnet is available
+      if: inputs.skip-tool-install != 'true'
       shell: pwsh
       run: |
         if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
@@ -110,7 +111,8 @@ runs:
             if ($verText -notmatch '^(\d+)\.' -or [int]$Matches[1] -lt 11) { continue }
             try { $ver = [version]$verText } catch { continue }
             if ($ver -le $bestSdkVersion) { continue }
-            $candidate = Join-Path $sdkDir 'dotnet'
+            $dotnetRoot = Split-Path -Parent $sdkDir
+            $candidate = Join-Path $dotnetRoot 'dotnet'
             if ($IsWindows -or $env:OS -match 'Windows') { $candidate = "$candidate.exe" }
             if (-not (Test-Path -LiteralPath $candidate)) { continue }
             $bestSdkVersion = $ver
