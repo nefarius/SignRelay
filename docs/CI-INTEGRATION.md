@@ -32,7 +32,7 @@ Pin a release tag or a floating major tag once you maintain `v1`:
 ```yaml
 - uses: actions/setup-dotnet@v6
   with:
-    global-json-file: global.json   # or dotnet-version: '10.0.x'
+    global-json-file: global.json   # or dotnet-version: '11.0.x'
 
 - name: Sign with SignRelay
   uses: nefarius/SignRelay@v1

@@ -3,7 +3,7 @@
 ```yaml
 - uses: actions/setup-dotnet@v6
   with:
-    dotnet-version: '10.0.x'
+    dotnet-version: '11.0.x'
 
 - name: Sign with SignRelay
   uses: nefarius/SignRelay@v1

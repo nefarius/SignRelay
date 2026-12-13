@@ -2,7 +2,7 @@
 
 ## Build prerequisites
 
-- **.NET SDK 10.x** — the repo pins a minimum SDK in [global.json](../global.json) (`rollForward: latestFeature`); install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or a newer 10.x patch.
+- **.NET SDK 11.x** — the repo pins a minimum SDK in [global.json](../global.json) (`rollForward: latestFeature`); install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or a newer 11.x patch.
 - **NUKE** — automation lives under [build/](../build/). You do **not** need the global `nuke` tool: use the bootstrappers at the repo root.
 
 ### Versioning ([MinVer](https://github.com/adamralph/minver))

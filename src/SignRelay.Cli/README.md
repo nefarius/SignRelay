@@ -1,7 +1,7 @@
 # Nefarius.Tools.SignRelay
 
 [![NuGet](https://img.shields.io/nuget/v/Nefarius.Tools.SignRelay.svg)](https://www.nuget.org/packages/Nefarius.Tools.SignRelay)
-[![.NET](https://img.shields.io/badge/.NET-10.0-blue)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![.NET](https://img.shields.io/badge/.NET-11.0-blue)](https://dotnet.microsoft.com/download/dotnet/11.0)
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/nefarius/SignRelay/blob/master/LICENSE)
 
 .NET global tool — submit files to a [SignRelay](https://github.com/nefarius/SignRelay) server, wait for signing (Server-Sent Events), and download the signed outputs. Keeps code-signing keys off the CI runner entirely.
@@ -22,7 +22,7 @@
 
 | Component | OS | Architecture | Runtime |
 | --- | --- | --- | --- |
-| **CLI (this tool)** | Windows, Linux, macOS | x64, Arm64 | [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) runtime or SDK |
+| **CLI (this tool)** | Windows, Linux, macOS | x64, Arm64 | [.NET 11](https://dotnet.microsoft.com/download/dotnet/11.0) runtime or SDK |
 | **Signing agent** (separate) | Windows 10 / 11 only | x64 (primary) | Self-contained release zip; not required on the CI runner |
 
 Unsupported: using this tool as a substitute for local `signtool` without a running SignRelay server and online agent.
@@ -89,7 +89,7 @@ Either `--output` or `--in-place` must be specified, but not both.
 
 | Tool | Version |
 | --- | --- |
-| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | **10.0.100** minimum (`rollForward: latestFeature` in repo [`global.json`](https://github.com/nefarius/SignRelay/blob/master/global.json)) |
+| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | **11.0.100** minimum (`rollForward: latestFeature` in repo [`global.json`](https://github.com/nefarius/SignRelay/blob/master/global.json)) |
 | Git | **2.40+** (required; MinVer release tags use a `v` prefix, e.g. `v1.0.0`) |
 
 Pin the source tree to a release tag (replace `v1.0.0` with the tag you are building). This repository does not ship NuGet `packages.lock.json` files, so restore is not `--locked-mode`.

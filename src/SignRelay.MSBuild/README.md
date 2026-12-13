@@ -1,7 +1,7 @@
 # Nefarius.Tools.SignRelay.MSBuild
 
 [![NuGet](https://img.shields.io/nuget/v/Nefarius.Tools.SignRelay.MSBuild.svg)](https://www.nuget.org/packages/Nefarius.Tools.SignRelay.MSBuild)
-[![.NET](https://img.shields.io/badge/.NET-10.0-blue)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![.NET](https://img.shields.io/badge/.NET-11.0-blue)](https://dotnet.microsoft.com/download/dotnet/11.0)
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/nefarius/SignRelay/blob/master/LICENSE)
 
 MSBuild targets that call [`signrelay submit`](https://www.nuget.org/packages/Nefarius.Tools.SignRelay) after `Publish` (opt-in). Keeps code-signing keys off the CI runner.
@@ -30,7 +30,7 @@ This package injects a `SignRelaySign` target into consuming projects. When enab
 
 | Surface | Supported |
 | --- | --- |
-| **Package consume** | SDK-style projects restoring NuGet packages (.NET SDK **10.0.100+** recommended; package is content-only) |
+| **Package consume** | SDK-style projects restoring NuGet packages (.NET SDK **11.0.100+** recommended; package is content-only) |
 | **Host OS for MSBuild** | Windows, Linux, macOS (wherever `dotnet publish` and `signrelay` run) |
 | **Signing** | Performed by a separate Windows agent; not by this package |
 
@@ -94,7 +94,7 @@ You may set `/p:SignRelayToken=...` instead of the environment variable; the tar
 
 | Tool | Version |
 | --- | --- |
-| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | **10.0.100** minimum (`rollForward: latestFeature` in repo [`global.json`](https://github.com/nefarius/SignRelay/blob/master/global.json)) |
+| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | **11.0.100** minimum (`rollForward: latestFeature` in repo [`global.json`](https://github.com/nefarius/SignRelay/blob/master/global.json)) |
 | Git | **2.40+** recommended (MinVer tags use `v` prefix) |
 
 ```bash

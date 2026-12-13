@@ -152,7 +152,7 @@ public sealed class JobService
         // Atomic UPDATE: only one concurrent caller can flip a Pending row to Leased.
         // SQLite's UPDATE…WHERE is serialised by WAL; the RETURNING clause gives us the
         // chosen row's Id without a separate SELECT.
-        var updated = await _db.Database.ExecuteSqlInterpolatedAsync(
+        var updated = await _db.Database.ExecuteSqlAsync(
             $"""
              UPDATE Jobs
              SET Status         = {(int)JobStatus.Leased},
