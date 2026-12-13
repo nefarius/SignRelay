@@ -13,7 +13,7 @@ Point a pipeline (or an AI agent editing a pipeline) at this document. Server/ag
 | Agent online | At least one Windows agent with matching `SignRelay__AgentToken` and a usable cert |
 | Proxy SSE timeouts | Reverse-proxy **read** timeout ≥ longest expected job (often 30–60 minutes) — see [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Nested output paths | Same basename in different folders (e.g. `bin/x64/...` and `bin/ARM64/...`) needs a server that emits index download URLs. Upgrade the **server first**, then CLI/agent. Legacy path-in-URL downloads encode `/` as `%2F` and fail with HTTP 400 on Traefik. |
-| .NET on runner | **Install (empty `tool-version`):** at least one **SDK 11+** on the machine; the action invokes that SDK’s host so a consumer `global.json` on SDK 10 does not break install. **Run:** **.NET 11+** runtime for the tool (major roll-forward). Pinning the action does not pin the CLI — set `tool-version` to stay on a .NET 10 CLI release. **`skip-tool-install: true`:** `signrelay` on PATH and a suitable runtime only — the action skips the `dotnet` preflight and tool install steps. |
+| .NET on runner | **Install (empty `tool-version`):** at least one **SDK 11+** on the machine; the action invokes that SDK’s host so a consumer `global.json` on SDK 10 does not break install. **Run:** **.NET 11+** runtime for the tool (major roll-forward). Pinning the action does not pin the CLI — set `tool-version` to stay on a .NET 10 CLI release. **`skip-tool-install: true`:** `signrelay` on PATH (checked before `~/.dotnet/tools`) and a suitable runtime — skips the `dotnet` preflight and tool install. |
 
 ## Choose an integration
 
@@ -80,6 +80,8 @@ Install the CLI on the agent/runner first:
 ```bash
 dotnet tool install --global Nefarius.Tools.SignRelay
 ```
+
+If a stale global shim under `~/.dotnet/tools` is newer than your runtime (for example net11 after rollback to .NET 10), set `/p:SignRelayToolPath=/full/path/to/signrelay` — the MSBuild targets prefer that shim file over a compatible `signrelay` on `PATH` when `SignRelayToolPath` is unset.
 
 Enable only in CI (default is off so local builds never hit the network):
 
