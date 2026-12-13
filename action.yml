@@ -153,12 +153,14 @@ runs:
         $dotnetForTool = 'dotnet'
         if (-not $version) {
           $sdkHost = $null
+          $selectedSdkVersionForStaging = $null
           $bestSdkVersion = [version]'0.0.0'
           foreach ($line in (& dotnet --list-sdks 2>$null)) {
-            if ($line -notmatch '^(\d+\.\d+\.\d+)(?:-[^\s\[]+)?\s+\[(.+)\]') { continue }
-            $verText = $Matches[1]
+            if ($line -notmatch '^(\d+\.\d+\.\d+(?:-[^\s\[]+)?)\s+\[(.+)\]') { continue }
+            $verTextFull = $Matches[1]
             $sdkDir = $Matches[2]
-            if ($verText -notmatch '^(\d+)\.' -or [int]$Matches[1] -lt 11) { continue }
+            if ($verTextFull -notmatch '^(\d+)\.' -or [int]$Matches[1] -lt 11) { continue }
+            $verText = if ($verTextFull -match '^(\d+\.\d+\.\d+)') { $Matches[1] } else { $verTextFull }
             try { $ver = [version]$verText } catch { continue }
             if ($ver -le $bestSdkVersion) { continue }
             $dotnetRoot = Split-Path -Parent $sdkDir
@@ -166,6 +168,7 @@ runs:
             if ($IsWindows -or $env:OS -match 'Windows') { $candidate = "$candidate.exe" }
             if (-not (Test-Path -LiteralPath $candidate)) { continue }
             $bestSdkVersion = $ver
+            $selectedSdkVersionForStaging = $verTextFull
             $sdkHost = $candidate
           }
           if (-not $sdkHost) {
@@ -182,7 +185,7 @@ runs:
         if ($installWithSdk11Staging) {
           $script:sdk11StagingDir = Join-Path (Get-Location) (".signrelay-action-sdk11-" + [Guid]::NewGuid().ToString('n'))
           New-Item -ItemType Directory -Force -Path $script:sdk11StagingDir | Out-Null
-          '{"sdk":{"version":"11.0.100","rollForward":"latestMajor"}}' |
+          (@{ sdk = @{ version = $selectedSdkVersionForStaging; rollForward = 'latestMajor' } } | ConvertTo-Json -Compress) |
             Set-Content -LiteralPath (Join-Path $script:sdk11StagingDir 'global.json') -Encoding utf8
         }
         function Invoke-GlobalDotNetTool([string[]]$toolArgs) {
