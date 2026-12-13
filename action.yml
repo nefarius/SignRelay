@@ -98,7 +98,7 @@ runs:
           }
           return $false
         }
-        function Set-DotNetToolsDirFirstOnPath([string]$toolsDir) {
+        function Add-DotNetToolsDirToLocalPath([string]$toolsDir) {
           $entries = @($env:PATH -split [regex]::Escape($pathSep) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
           if ($IsWindows -or $env:OS -match 'Windows') {
             $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase) }
@@ -106,15 +106,32 @@ runs:
             $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::Ordinal) }
           }
           $env:PATH = "$toolsDir$pathSep$($entries -join $pathSep)"
-          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $toolsDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        }
+        function Publish-SignRelayCli([string]$toolsDir, [switch]$UseInstalledGlobalShim) {
+          if ($UseInstalledGlobalShim) {
+            $cliName = if ($IsWindows -or $env:OS -match 'Windows') { 'signrelay.exe' } else { 'signrelay' }
+            $cli = Join-Path $toolsDir $cliName
+            if (-not (Test-Path -LiteralPath $cli)) {
+              Write-Error "signrelay not found after install. Expected under $toolsDir"
+              exit 1
+            }
+          } else {
+            $cmd = Get-Command signrelay -ErrorAction SilentlyContinue
+            if (-not $cmd) {
+              Write-Error 'signrelay is not on PATH.'
+              exit 1
+            }
+            $cli = $cmd.Source
+          }
+          "SIGN_RELAY_CLI=$cli" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $env:SIGN_RELAY_CLI = $cli
         }
 
         $skip = "$env:SIGN_RELAY_SKIP_TOOL_INSTALL".ToLowerInvariant() -eq 'true'
         if ($skip) {
           if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
             if (-not (Test-DotNetToolsDirOnPath $tools)) {
-              Set-DotNetToolsDirFirstOnPath $tools
+              Add-DotNetToolsDirToLocalPath $tools
             }
             if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
               Write-Error "skip-tool-install is true but signrelay is not on PATH."
@@ -124,6 +141,7 @@ runs:
           } else {
             Write-Host "Skipping tool install (signrelay already on PATH)."
           }
+          Publish-SignRelayCli $tools
           exit 0
         }
 
@@ -200,12 +218,9 @@ runs:
           }
         }
 
-        Set-DotNetToolsDirFirstOnPath $tools
-        if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
-          Write-Error "signrelay not found after install. Expected under $tools"
-          exit 1
-        }
-        Write-Host "signrelay ready"
+        Add-DotNetToolsDirToLocalPath $tools
+        Publish-SignRelayCli $tools -UseInstalledGlobalShim
+        Write-Host "signrelay ready ($env:SIGN_RELAY_CLI)"
 
     - name: Expand files and submit
       id: submit
@@ -264,7 +279,11 @@ runs:
 
         $submitArgs += $files
 
-        & signrelay @submitArgs
+        if (-not $env:SIGN_RELAY_CLI) {
+          Write-Error 'SIGN_RELAY_CLI is not set (install step did not publish the CLI path).'
+          exit 1
+        }
+        & $env:SIGN_RELAY_CLI @submitArgs
         $code = $LASTEXITCODE
 
         $remediation = @{
