@@ -30,7 +30,10 @@ inputs:
     required: false
     default: '00:45:00'
   tool-version:
-    description: Pin Nefarius.Tools.SignRelay global tool version (empty = latest).
+    description: >
+      Pin Nefarius.Tools.SignRelay (empty = latest, which targets .NET 11).
+      Pinning this action does not pin the CLI. Set this to a .NET 10 build
+      when the runner does not have the .NET 11 runtime.
     required: false
     default: ''
   dry-run:
@@ -94,6 +97,16 @@ runs:
         }
 
         $version = "$env:SIGN_RELAY_TOOL_VERSION".Trim()
+        # An empty tool-version installs the latest package. That package targets
+        # net11.0, and a .NET 10 host cannot run it. Pinning the action tag does
+        # not pin the CLI, so fail here instead of at a later tool-install error.
+        if (-not $version) {
+          $sdkVersion = (dotnet --version).Trim()
+          if ($sdkVersion -notmatch '^11\.') {
+            Write-Error "Latest Nefarius.Tools.SignRelay targets .NET 11 (this runner has $sdkVersion). Pinning this action does not pin the CLI. Install the .NET 11 runtime (actions/setup-dotnet with dotnet-version: 11.0.x), or set tool-version to a release built for this runtime."
+            exit 1
+          }
+        }
         $pkg = 'Nefarius.Tools.SignRelay'
         $args = @('tool', 'install', '--global', $pkg)
         if ($version) { $args += @('--version', $version) }

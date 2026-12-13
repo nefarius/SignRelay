@@ -13,7 +13,7 @@ Point a pipeline (or an AI agent editing a pipeline) at this document. Server/ag
 | Agent online | At least one Windows agent with matching `SignRelay__AgentToken` and a usable cert |
 | Proxy SSE timeouts | Reverse-proxy **read** timeout ≥ longest expected job (often 30–60 minutes) — see [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Nested output paths | Same basename in different folders (e.g. `bin/x64/...` and `bin/ARM64/...`) needs a server that emits index download URLs. Upgrade the **server first**, then CLI/agent. Legacy path-in-URL downloads encode `/` as `%2F` and fail with HTTP 400 on Traefik. |
-| .NET on runner | SDK or runtime that can run the global tool (same major as published tool; see releases) |
+| .NET on runner | **.NET 11** SDK or runtime for the current global tool. Pinning `nefarius/SignRelay@v1` does not pin the CLI: an empty `tool-version` installs latest and the action stops on a .NET 10-only runner. Set `tool-version` to a .NET 10 release to stay on that runtime. |
 
 ## Choose an integration
 
@@ -46,7 +46,7 @@ Pin a release tag or a floating major tag once you maintain `v1`:
     output: ./signed
     # in-place: true   # mutually exclusive with output
     # timeout: '00:45:00'
-    # tool-version: '1.2.3'   # pin Nefarius.Tools.SignRelay
+    # tool-version: '1.2.3'   # pin the CLI; required on a runner without .NET 11
 ```
 
 Dry-run (no network) to validate globs and args:

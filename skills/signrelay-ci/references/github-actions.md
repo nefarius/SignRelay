@@ -30,3 +30,5 @@ Dry-run (no network):
 ```
 
 Inputs: `server`, `token`, `files` (globs OK — `*`, `?`, and `**` expanded by the action), `output` | `in-place`, `timeout`, `tool-version`, `dry-run`, `allow-insecure`, `skip-tool-install`.
+
+An empty `tool-version` installs the latest CLI, which targets .NET 11. Pinning the action tag does not pin that package. On a .NET 10-only runner, set `tool-version` to a release built for .NET 10.
