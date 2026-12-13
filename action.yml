@@ -88,13 +88,32 @@ runs:
           exit 1
         }
         $tools = Join-Path $homeDir '.dotnet' 'tools'
+        $pathSep = [IO.Path]::PathSeparator
+        function Test-DotNetToolsDirOnPath([string]$toolsDir) {
+          foreach ($entry in ($env:PATH -split [regex]::Escape($pathSep))) {
+            if ([string]::IsNullOrWhiteSpace($entry)) { continue }
+            if ($IsWindows -or $env:OS -match 'Windows') {
+              if ($entry.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+            } elseif ($entry -eq $toolsDir) { return $true }
+          }
+          return $false
+        }
+        function Set-DotNetToolsDirFirstOnPath([string]$toolsDir) {
+          $entries = @($env:PATH -split [regex]::Escape($pathSep) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($IsWindows -or $env:OS -match 'Windows') {
+            $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase) }
+          } else {
+            $entries = $entries | Where-Object { $_ -ne $toolsDir }
+          }
+          $env:PATH = "$toolsDir$pathSep$($entries -join $pathSep)"
+          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        }
 
         $skip = "$env:SIGN_RELAY_SKIP_TOOL_INSTALL".ToLowerInvariant() -eq 'true'
         if ($skip) {
           if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
-            if ($env:PATH -notlike "*${tools}*") {
-              $env:PATH = "$tools$([IO.Path]::PathSeparator)$env:PATH"
-              "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            if (-not (Test-DotNetToolsDirOnPath $tools)) {
+              Set-DotNetToolsDirFirstOnPath $tools
             }
             if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
               Write-Error "skip-tool-install is true but signrelay is not on PATH."
@@ -105,11 +124,6 @@ runs:
             Write-Host "Skipping tool install (signrelay already on PATH)."
           }
           exit 0
-        }
-
-        if ($env:PATH -notlike "*${tools}*") {
-          $env:PATH = "$tools$([IO.Path]::PathSeparator)$env:PATH"
-          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         }
 
         $version = "$env:SIGN_RELAY_TOOL_VERSION".Trim()
@@ -157,6 +171,7 @@ runs:
           }
         }
 
+        Set-DotNetToolsDirFirstOnPath $tools
         if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
           Write-Error "signrelay not found after install. Expected under $tools"
           exit 1
