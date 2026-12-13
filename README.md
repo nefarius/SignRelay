@@ -39,10 +39,10 @@ Operational detail—Docker, reverse proxies and SSE timeouts, MinVer, and NUKE 
 
 | Component | Supported |
 | --- | --- |
-| **SDK (build)** | [.NET SDK 11.x](https://dotnet.microsoft.com/download/dotnet/11.0), minimum **11.0.100** per [`global.json`](global.json) (`rollForward: latestFeature`) |
+| **SDK (build)** | [.NET SDK 11+](https://dotnet.microsoft.com/download/dotnet/11.0), minimum **11.0.100** per [`global.json`](global.json) (`rollForward: latestMajor`) |
 | **Relay server** | **Linux x64** for container/VPS-style deployment (default CI is `ubuntu-latest`; server is ASP.NET Core + SQLite) |
 | **Agent** | **Windows 10/11**, **x64** (primary); uses Windows SDK `signtool` (see agent options in deployment doc) |
-| **CLI** | .NET 11 runtime (same SDK builds the tool; install as global tool from packaged NuGet per deployment doc) |
+| **CLI** | .NET 11+ runtime (the tool rolls forward across newer majors; install as global tool from packaged NuGet per deployment doc) |
 | **Git** | **2.40+** recommended (tags use **`v`** prefix for MinVer, e.g. `v1.2.3`) |
 
 ## Quick start (developers)
@@ -98,7 +98,7 @@ TLS, proxy timeouts, retention, and ACR tags: **[`docs/DEPLOYMENT.md`](docs/DEPL
 
 ## Build prerequisites
 
-- **.NET SDK 11.x** — pinned in [`global.json`](global.json); install [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or a newer 11.x patch.
+- **.NET SDK 11+** — minimum **11.0.100** in [`global.json`](global.json) with `rollForward: latestMajor`; a newer SDK (12, …) satisfies the pin.
 - **NUKE** — use repo bootstrappers [`build.sh`](build.sh) / [`build.ps1`](build.ps1); a global `nuke` tool is **not** required.
 - **Docker or Podman** — optional, on `PATH`, for `DockerServer` / image builds. The engine is auto-detected (`docker` first, then `podman`); override with `--ContainerEngine podman`.
 

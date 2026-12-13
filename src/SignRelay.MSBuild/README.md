@@ -94,7 +94,7 @@ You may set `/p:SignRelayToken=...` instead of the environment variable; the tar
 
 | Tool | Version |
 | --- | --- |
-| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | **11.0.100** minimum (`rollForward: latestFeature` in repo [`global.json`](https://github.com/nefarius/SignRelay/blob/master/global.json)) |
+| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | **11.0.100** minimum (`rollForward: latestMajor` in repo [`global.json`](https://github.com/nefarius/SignRelay/blob/master/global.json)) |
 | Git | **2.40+** recommended (MinVer tags use `v` prefix) |
 
 ```bash
