@@ -173,31 +173,26 @@ runs:
             exit 1
           }
           $dotnetForTool = $sdkHost
-          Write-Host "Using $dotnetForTool for tool install outside the workspace so global.json does not select the SDK."
+          Write-Host "Using $dotnetForTool from an SDK 11 staging folder so the workspace global.json pin is not used; NuGet settings still inherit from the checkout."
         }
-        $installOutsideWorkspace = (-not $version) -and ($dotnetForTool -ne 'dotnet')
-        $nugetConfigArgs = @()
-        if ($installOutsideWorkspace) {
-          $probe = [System.IO.DirectoryInfo](Get-Location).ProviderPath
-          while ($probe) {
-            $cfg = Get-ChildItem -LiteralPath $probe.FullName -File -ErrorAction SilentlyContinue |
-              Where-Object { $_.Name -ieq 'nuget.config' } | Select-Object -First 1
-            if ($cfg) {
-              $nugetConfigArgs = @('--configfile', $cfg.FullName)
-              break
-            }
-            $probe = $probe.Parent
-          }
-        }
+        $installWithSdk11Staging = (-not $version) -and ($dotnetForTool -ne 'dotnet')
+        $sdk11StagingDir = $null
         function Invoke-GlobalDotNetTool([string[]]$toolArgs) {
-          if ($installOutsideWorkspace) {
-            $outside = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP }
-              elseif ($env:TEMP) { $env:TEMP }
-              elseif ($env:TMPDIR) { $env:TMPDIR }
-              elseif ($IsWindows -or $env:OS -match 'Windows') { $env:SystemRoot }
-              else { '/tmp' }
-            Push-Location $outside
-            try { & $dotnetForTool @nugetConfigArgs @toolArgs }
+          if ($installWithSdk11Staging) {
+            if (-not $sdk11StagingDir) {
+              $sdk11StagingDir = Join-Path (Get-Location) '.signrelay-action-sdk11-staging'
+              New-Item -ItemType Directory -Force -Path $sdk11StagingDir | Out-Null
+              @'
+{
+  "sdk": {
+    "version": "11.0.100",
+    "rollForward": "latestMajor"
+  }
+}
+'@ | Set-Content -LiteralPath (Join-Path $sdk11StagingDir 'global.json') -Encoding utf8
+            }
+            Push-Location $sdk11StagingDir
+            try { & $dotnetForTool @toolArgs }
             finally { Pop-Location }
           } else {
             & $dotnetForTool @toolArgs
@@ -216,6 +211,10 @@ runs:
             Write-Error "Failed to install or update $pkg"
             exit 1
           }
+        }
+
+        if ($sdk11StagingDir -and (Test-Path -LiteralPath $sdk11StagingDir)) {
+          Remove-Item -LiteralPath $sdk11StagingDir -Recurse -Force
         }
 
         Add-DotNetToolsDirToLocalPath $tools
