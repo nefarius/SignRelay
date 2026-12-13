@@ -63,6 +63,8 @@ Dry-run (no network) to validate globs and args:
 
 Action inputs: `server`, `token`, `files` (multiline; **globs expanded by the action**, including `**` globstar), `output` \| `in-place`, `timeout`, `tool-version`, `dry-run`, `allow-insecure`, `skip-tool-install`.
 
+**`tool-version` on reused runners:** A newer global `Nefarius.Tools.SignRelay` may already be installed. `dotnet tool update` does not downgrade; setting `tool-version` to an older .NET 10 build after a net11 install leaves an unrunnable CLI until you `dotnet tool uninstall -g Nefarius.Tools.SignRelay`, use a clean tool path, or `skip-tool-install` with a preinstalled binary.
+
 Outputs: `signed-count`, `output-path`.
 
 ## MSBuild

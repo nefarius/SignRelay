@@ -68,7 +68,13 @@ runs:
           Write-Error "dotnet was not found on PATH. Run actions/setup-dotnet (or equivalent) before this action."
           exit 1
         }
-        Write-Host "dotnet: $((dotnet --version).Trim())"
+        $active = & dotnet --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and $active) {
+          Write-Host "dotnet: $($active.Trim())"
+        } else {
+          Write-Host 'dotnet: on PATH (workspace global.json may pin an SDK that is missing or not active).'
+          & dotnet --list-sdks 2>$null | ForEach-Object { Write-Host "  $_" }
+        }
 
     - name: Install SignRelay CLI
       shell: pwsh
@@ -119,8 +125,9 @@ runs:
             $sdkHost = $candidate
           }
           if (-not $sdkHost) {
-            $activeSdk = (dotnet --version).Trim()
-            Write-Error "Latest Nefarius.Tools.SignRelay requires an installed .NET SDK 11 or newer (active SDK from this workspace: $activeSdk). Install a .NET 11+ SDK (actions/setup-dotnet), or set tool-version to pin a CLI built for your SDK/runtime."
+            $activeSdk = & dotnet --version 2>$null
+            if ($activeSdk) { $activeSdk = $activeSdk.Trim() } else { $activeSdk = 'not resolved from workspace global.json' }
+            Write-Error "Latest Nefarius.Tools.SignRelay requires an installed .NET SDK 11 or newer (active SDK: $activeSdk). Install a .NET 11+ SDK (actions/setup-dotnet), or set tool-version to pin a CLI built for your SDK/runtime."
             exit 1
           }
           $dotnetForTool = $sdkHost
