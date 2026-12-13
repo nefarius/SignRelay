@@ -97,33 +97,42 @@ runs:
         }
 
         $version = "$env:SIGN_RELAY_TOOL_VERSION".Trim()
-        # An empty tool-version installs the latest package. That package targets
-        # net11.0, and a .NET 10 host cannot run it. Pinning the action tag does
-        # not pin the CLI, so fail here instead of at a later tool-install error.
+        # Latest CLI is net11.0. Workspace global.json can pin SDK 10 while SDK 11 is
+        # also installed; dotnet tool install would then pick net10.0 assets and fail.
+        $dotnetForTool = 'dotnet'
         if (-not $version) {
-          # dotnet --version follows the consumer workspace global.json; inspect every
-          # installed SDK instead so a repo pinned to SDK 10 does not hide SDK 11+.
-          $hasSdk11Plus = $false
+          $sdkHost = $null
+          $bestSdkVersion = [version]'0.0.0'
           foreach ($line in (& dotnet --list-sdks 2>$null)) {
-            if ($line -match '^(\d+)\.') {
-              if ([int]$Matches[1] -ge 11) { $hasSdk11Plus = $true; break }
-            }
+            if ($line -notmatch '^(\d+\.\d+\.\d+)\s+\[(.+)\]') { continue }
+            $verText = $Matches[1]
+            $sdkDir = $Matches[2]
+            if ($verText -notmatch '^(\d+)\.' -or [int]$Matches[1] -lt 11) { continue }
+            try { $ver = [version]$verText } catch { continue }
+            if ($ver -le $bestSdkVersion) { continue }
+            $candidate = Join-Path $sdkDir 'dotnet'
+            if ($IsWindows -or $env:OS -match 'Windows') { $candidate = "$candidate.exe" }
+            if (-not (Test-Path -LiteralPath $candidate)) { continue }
+            $bestSdkVersion = $ver
+            $sdkHost = $candidate
           }
-          if (-not $hasSdk11Plus) {
+          if (-not $sdkHost) {
             $activeSdk = (dotnet --version).Trim()
-            Write-Error "Latest Nefarius.Tools.SignRelay requires at least one installed .NET SDK 11 or newer (active SDK from this workspace: $activeSdk). Pinning this action does not pin the CLI. Install a .NET 11+ SDK (actions/setup-dotnet), or set tool-version to a release built for your runtime."
+            Write-Error "Latest Nefarius.Tools.SignRelay requires an installed .NET SDK 11 or newer (active SDK from this workspace: $activeSdk). Install a .NET 11+ SDK (actions/setup-dotnet), or set tool-version to pin a CLI built for your SDK/runtime."
             exit 1
           }
+          $dotnetForTool = $sdkHost
+          Write-Host "Using $dotnetForTool for tool install (bypasses workspace global.json SDK pin)."
         }
         $pkg = 'Nefarius.Tools.SignRelay'
         $args = @('tool', 'install', '--global', $pkg)
         if ($version) { $args += @('--version', $version) }
 
-        & dotnet @args
+        & $dotnetForTool @args
         if ($LASTEXITCODE -ne 0) {
           $update = @('tool', 'update', '--global', $pkg)
           if ($version) { $update += @('--version', $version) }
-          & dotnet @update
+          & $dotnetForTool @update
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Failed to install or update $pkg"
             exit 1
