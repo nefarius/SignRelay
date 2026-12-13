@@ -1,5 +1,5 @@
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 ARG MINVERVERSIONOVERRIDE
 ENV MINVERVERSIONOVERRIDE=$MINVERVERSIONOVERRIDE
 WORKDIR /src
@@ -14,7 +14,7 @@ COPY src/SignRelay.Server/ src/SignRelay.Server/
 RUN dotnet publish src/SignRelay.Server/SignRelay.Server.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 # Runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.14 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1 AS final
 ARG MINVERVERSIONOVERRIDE
 LABEL org.opencontainers.image.version=$MINVERVERSIONOVERRIDE
 WORKDIR /app

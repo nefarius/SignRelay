@@ -3,9 +3,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- Allow individual projects to override with VersionOverride when needed -->
     <!-- Force transitive packages defined here to be pinned at the specified version,
-         overriding minimum-version constraints from dependencies. Used to pin
-         SQLitePCLRaw.bundle_e_sqlite3 to a version that does not pull in the
-         vulnerable SQLitePCLRaw.lib.e_sqlite3 2.1.11 (CVE-2025-6965 / GHSA-2m69-gcr7-jv3q). -->
+         overriding minimum-version constraints from dependencies. SQLitePCLRaw pins
+         below keep the native SQLite bundle on 3.0.5 / SQLite 3.53.4
+         (CVE-2025-6965 / GHSA-2m69-gcr7-jv3q). EF Core 11 already depends on these
+         versions; the pins keep that floor explicit. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
@@ -15,34 +16,33 @@
     <PackageVersion Include="FastEndpoints" Version="9.0.0" />
     <PackageVersion Include="FastEndpoints.Swagger" Version="9.0.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <!-- Agent -->
-    <PackageVersion Include="CliWrap" Version="3.10.5" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.0" />
+    <PackageVersion Include="CliWrap" Version="3.12.0" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.1" />
     <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
-    <PackageVersion Include="System.IO.FileSystem.AccessControl" Version="5.0.0" />
     <!-- CLI -->
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
     <!-- Transitive pin: bundle_e_sqlite3 3.0.5 depends on SQLite 3.53.4
-         (SQLite >= 3.53.4), replacing the vulnerable SQLitePCLRaw.lib.e_sqlite3 2.1.11
-         pulled in by Microsoft.EntityFrameworkCore.Sqlite (CVE-2025-6965 / GHSA-2m69-gcr7-jv3q). -->
+         (SQLite >= 3.53.4), not SQLitePCLRaw.lib.e_sqlite3 2.1.11
+         (CVE-2025-6965 / GHSA-2m69-gcr7-jv3q). -->
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageVersion Include="SQLitePCLRaw.core" Version="3.0.5" />
     <PackageVersion Include="SQLite" Version="3.53.4" />
     <!-- Tests -->
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="Moq" Version="4.21.0" />
   </ItemGroup>
 </Project>

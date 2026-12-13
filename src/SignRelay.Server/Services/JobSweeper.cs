@@ -64,7 +64,7 @@ public sealed class JobSweeper : BackgroundService
 
         // Jobs that have hit their overall TTL without reaching a terminal state
         var expired = await db.Jobs
-            .FromSqlInterpolated(
+            .FromSql(
                 $"""
                  SELECT * FROM Jobs
                  WHERE ExpiresUtc <= {now} AND Status < {terminalFloor}
@@ -95,7 +95,7 @@ public sealed class JobSweeper : BackgroundService
 
         // Jobs whose lease has expired but overall TTL has not — requeue or permanently fail
         var staleLeases = await db.Jobs
-            .FromSqlInterpolated(
+            .FromSql(
                 $"""
                  SELECT * FROM Jobs
                  WHERE Status IN ({(int)JobStatus.Leased}, {(int)JobStatus.Signing})
@@ -112,7 +112,7 @@ public sealed class JobSweeper : BackgroundService
             if (j.LeaseAttempts >= opt.MaxLeaseAttempts)
             {
                 var message = $"Job exceeded maximum lease attempts ({opt.MaxLeaseAttempts}).";
-                var rows = await db.Database.ExecuteSqlInterpolatedAsync(
+                var rows = await db.Database.ExecuteSqlAsync(
                     $"""
                      UPDATE Jobs
                      SET Status = {(int)JobStatus.Failed}, CompletedUtc = {now},
@@ -129,7 +129,7 @@ public sealed class JobSweeper : BackgroundService
             else
             {
                 // Requeue: reset to Pending so another agent can pick it up
-                var rows = await db.Database.ExecuteSqlInterpolatedAsync(
+                var rows = await db.Database.ExecuteSqlAsync(
                     $"""
                      UPDATE Jobs
                      SET Status = {(int)JobStatus.Pending}, LeaseAgentId = NULL, LeasedUtc = NULL,
@@ -148,7 +148,7 @@ public sealed class JobSweeper : BackgroundService
         // longer ago than the configured grace period
         var cleanupCutoff = now - opt.ArtifactCleanupDelay;
         var toClean = await db.Jobs
-            .FromSqlInterpolated(
+            .FromSql(
                 $"""
                  SELECT * FROM Jobs
                  WHERE Status >= {terminalFloor}

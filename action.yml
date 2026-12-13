@@ -30,7 +30,10 @@ inputs:
     required: false
     default: '00:45:00'
   tool-version:
-    description: Pin Nefarius.Tools.SignRelay global tool version (empty = latest).
+    description: >
+      Pin Nefarius.Tools.SignRelay (empty = latest, which targets .NET 11).
+      Pinning this action does not pin the CLI. Set this to a .NET 10 build
+      when the runner does not have the .NET 11 runtime.
     required: false
     default: ''
   dry-run:
@@ -58,15 +61,23 @@ runs:
   using: composite
   steps:
     - name: Ensure dotnet is available
+      if: inputs.skip-tool-install != 'true'
       shell: pwsh
       run: |
         if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
           Write-Error "dotnet was not found on PATH. Run actions/setup-dotnet (or equivalent) before this action."
           exit 1
         }
-        Write-Host "dotnet: $((dotnet --version).Trim())"
+        $active = & dotnet --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and $active) {
+          Write-Host "dotnet: $($active.Trim())"
+        } else {
+          Write-Host 'dotnet: on PATH (workspace global.json may pin an SDK that is missing or not active).'
+          & dotnet --list-sdks 2>$null | ForEach-Object { Write-Host "  $_" }
+        }
 
     - name: Install SignRelay CLI
+      id: cli
       shell: pwsh
       env:
         SIGN_RELAY_SKIP_TOOL_INSTALL: ${{ inputs.skip-tool-install }}
@@ -78,47 +89,144 @@ runs:
           exit 1
         }
         $tools = Join-Path $homeDir '.dotnet' 'tools'
-        if ($env:PATH -notlike "*${tools}*") {
-          $env:PATH = "$tools$([IO.Path]::PathSeparator)$env:PATH"
-          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        $pathSep = [IO.Path]::PathSeparator
+        function Test-DotNetToolsDirOnPath([string]$toolsDir) {
+          foreach ($entry in ($env:PATH -split [regex]::Escape($pathSep))) {
+            if ([string]::IsNullOrWhiteSpace($entry)) { continue }
+            if ($IsWindows -or $env:OS -match 'Windows') {
+              if ($entry.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+            } elseif ($entry.Equals($toolsDir, [StringComparison]::Ordinal)) { return $true }
+          }
+          return $false
+        }
+        function Add-DotNetToolsDirToLocalPath([string]$toolsDir) {
+          $entries = @($env:PATH -split [regex]::Escape($pathSep) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+          if ($IsWindows -or $env:OS -match 'Windows') {
+            $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase) }
+          } else {
+            $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::Ordinal) }
+          }
+          $env:PATH = "$toolsDir$pathSep$($entries -join $pathSep)"
+        }
+        function Publish-SignRelayCli([string]$toolsDir, [switch]$UseInstalledGlobalShim) {
+          if ($UseInstalledGlobalShim) {
+            $cliName = if ($IsWindows -or $env:OS -match 'Windows') { 'signrelay.exe' } else { 'signrelay' }
+            $cli = Join-Path $toolsDir $cliName
+            if (-not (Test-Path -LiteralPath $cli)) {
+              Write-Error "signrelay not found after install. Expected under $toolsDir"
+              exit 1
+            }
+          } else {
+            $cmd = Get-Command signrelay -ErrorAction SilentlyContinue
+            if (-not $cmd) {
+              Write-Error 'signrelay is not on PATH.'
+              exit 1
+            }
+            $cli = $cmd.Source
+          }
+          "SIGN_RELAY_CLI=$cli" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "signrelay-cli=$cli" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $env:SIGN_RELAY_CLI = $cli
         }
 
         $skip = "$env:SIGN_RELAY_SKIP_TOOL_INSTALL".ToLowerInvariant() -eq 'true'
         if ($skip) {
           if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
-            Write-Error "skip-tool-install is true but signrelay is not on PATH."
-            exit 1
+            if (-not (Test-DotNetToolsDirOnPath $tools)) {
+              Add-DotNetToolsDirToLocalPath $tools
+            }
+            if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
+              Write-Error "skip-tool-install is true but signrelay is not on PATH."
+              exit 1
+            }
+            Write-Host "Skipping tool install (signrelay from ~/.dotnet/tools)."
+          } else {
+            Write-Host "Skipping tool install (signrelay already on PATH)."
           }
-          Write-Host "Skipping tool install (signrelay already on PATH)."
+          Publish-SignRelayCli $tools
           exit 0
         }
 
         $version = "$env:SIGN_RELAY_TOOL_VERSION".Trim()
+        # Latest CLI is net11.0. Workspace global.json can pin SDK 10 while SDK 11 is
+        # also installed; dotnet tool install would then pick net10.0 assets and fail.
+        $dotnetForTool = 'dotnet'
+        if (-not $version) {
+          $sdkHost = $null
+          $selectedSdkVersionForStaging = $null
+          $bestSdkVersion = [version]'0.0.0'
+          foreach ($line in (& dotnet --list-sdks 2>$null)) {
+            if ($line -notmatch '^(\d+\.\d+\.\d+(?:-[^\s\[]+)?)\s+\[(.+)\]') { continue }
+            $verTextFull = $Matches[1]
+            $sdkDir = $Matches[2]
+            if ($verTextFull -notmatch '^(\d+)\.' -or [int]$Matches[1] -lt 11) { continue }
+            $verText = if ($verTextFull -match '^(\d+\.\d+\.\d+)') { $Matches[1] } else { $verTextFull }
+            try { $ver = [version]$verText } catch { continue }
+            if ($ver -le $bestSdkVersion) { continue }
+            $dotnetRoot = Split-Path -Parent $sdkDir
+            $candidate = Join-Path $dotnetRoot 'dotnet'
+            if ($IsWindows -or $env:OS -match 'Windows') { $candidate = "$candidate.exe" }
+            if (-not (Test-Path -LiteralPath $candidate)) { continue }
+            $bestSdkVersion = $ver
+            $selectedSdkVersionForStaging = $verTextFull
+            $sdkHost = $candidate
+          }
+          if (-not $sdkHost) {
+            $activeSdk = & dotnet --version 2>$null
+            if ($activeSdk) { $activeSdk = $activeSdk.Trim() } else { $activeSdk = 'not resolved from workspace global.json' }
+            Write-Error "Latest Nefarius.Tools.SignRelay requires an installed .NET SDK 11 or newer (active SDK: $activeSdk). Install a .NET 11+ SDK (actions/setup-dotnet), or set tool-version to pin a CLI built for your SDK/runtime."
+            exit 1
+          }
+          $dotnetForTool = $sdkHost
+          Write-Host "Using $dotnetForTool from an SDK 11 staging folder so the workspace global.json pin is not used; NuGet settings still inherit from the checkout."
+        }
+        $installWithSdk11Staging = (-not $version) -and ($dotnetForTool -ne 'dotnet')
+        $script:sdk11StagingDir = $null
+        if ($installWithSdk11Staging) {
+          $script:sdk11StagingDir = Join-Path (Get-Location) (".signrelay-action-sdk11-" + [Guid]::NewGuid().ToString('n'))
+          New-Item -ItemType Directory -Force -Path $script:sdk11StagingDir | Out-Null
+          (@{ sdk = @{ version = $selectedSdkVersionForStaging; rollForward = 'latestMajor' } } | ConvertTo-Json -Compress) |
+            Set-Content -LiteralPath (Join-Path $script:sdk11StagingDir 'global.json') -Encoding utf8
+        }
+        function Invoke-GlobalDotNetTool([string[]]$toolArgs) {
+          if ($installWithSdk11Staging) {
+            Push-Location $script:sdk11StagingDir
+            try { & $dotnetForTool @toolArgs }
+            finally { Pop-Location }
+          } else {
+            & $dotnetForTool @toolArgs
+          }
+        }
         $pkg = 'Nefarius.Tools.SignRelay'
         $args = @('tool', 'install', '--global', $pkg)
         if ($version) { $args += @('--version', $version) }
 
-        & dotnet @args
-        if ($LASTEXITCODE -ne 0) {
-          $update = @('tool', 'update', '--global', $pkg)
-          if ($version) { $update += @('--version', $version) }
-          & dotnet @update
+        try {
+          Invoke-GlobalDotNetTool $args
           if ($LASTEXITCODE -ne 0) {
-            Write-Error "Failed to install or update $pkg"
-            exit 1
+            $update = @('tool', 'update', '--global', $pkg)
+            if ($version) { $update += @('--version', $version) }
+            Invoke-GlobalDotNetTool $update
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Failed to install or update $pkg"
+              exit 1
+            }
+          }
+        } finally {
+          if ($script:sdk11StagingDir -and (Test-Path -LiteralPath $script:sdk11StagingDir)) {
+            Remove-Item -LiteralPath $script:sdk11StagingDir -Recurse -Force
           }
         }
 
-        if (-not (Get-Command signrelay -ErrorAction SilentlyContinue)) {
-          Write-Error "signrelay not found after install. Expected under $tools"
-          exit 1
-        }
-        Write-Host "signrelay ready"
+        Add-DotNetToolsDirToLocalPath $tools
+        Publish-SignRelayCli $tools -UseInstalledGlobalShim
+        Write-Host "signrelay ready ($env:SIGN_RELAY_CLI)"
 
     - name: Expand files and submit
       id: submit
       shell: pwsh
       env:
+        SIGN_RELAY_CLI: ${{ steps.cli.outputs.signrelay-cli }}
         SIGN_RELAY_CI_TOKEN: ${{ inputs.token }}
         # Prefer env over a PowerShell @'...'@ here-string: the closing '@ must be
         # column-0, which terminates a YAML | block and breaks action.yml parsing.
@@ -172,7 +280,11 @@ runs:
 
         $submitArgs += $files
 
-        & signrelay @submitArgs
+        if (-not $env:SIGN_RELAY_CLI) {
+          Write-Error 'SIGN_RELAY_CLI is not set (install step did not publish the CLI path).'
+          exit 1
+        }
+        & $env:SIGN_RELAY_CLI @submitArgs
         $code = $LASTEXITCODE
 
         $remediation = @{

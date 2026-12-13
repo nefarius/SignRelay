@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -9,6 +9,8 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' != '_build'">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <MinVerTagPrefix>v</MinVerTagPrefix>
+    <!-- Global tool and framework-dependent publishes: net11.0 runs on 11.x, 12.x, … -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(MSBuildProjectName)' != '_build'">

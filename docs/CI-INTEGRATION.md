@@ -13,7 +13,7 @@ Point a pipeline (or an AI agent editing a pipeline) at this document. Server/ag
 | Agent online | At least one Windows agent with matching `SignRelay__AgentToken` and a usable cert |
 | Proxy SSE timeouts | Reverse-proxy **read** timeout ≥ longest expected job (often 30–60 minutes) — see [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Nested output paths | Same basename in different folders (e.g. `bin/x64/...` and `bin/ARM64/...`) needs a server that emits index download URLs. Upgrade the **server first**, then CLI/agent. Legacy path-in-URL downloads encode `/` as `%2F` and fail with HTTP 400 on Traefik. |
-| .NET on runner | SDK or runtime that can run the global tool (same major as published tool; see releases) |
+| .NET on runner | **Install (empty `tool-version`):** at least one **SDK 11+** on the machine; the action uses a short-lived staging folder **inside the checkout** (writable workspace) so SDK 11 is selected without your repo `global.json` pin and NuGet config still merges from parent dirs. **Run:** **.NET 11+** runtime for the tool (major roll-forward). Pinning the action does not pin the CLI — set `tool-version` to stay on a .NET 10 CLI release. **`skip-tool-install: true`:** `signrelay` on PATH (checked before `~/.dotnet/tools`) and a suitable runtime — skips the `dotnet` preflight and tool install. The action does not add `~/.dotnet/tools` to the job `PATH` for steps after it; only the action’s submit step uses the resolved CLI. |
 
 ## Choose an integration
 
@@ -32,7 +32,7 @@ Pin a release tag or a floating major tag once you maintain `v1`:
 ```yaml
 - uses: actions/setup-dotnet@v6
   with:
-    global-json-file: global.json   # or dotnet-version: '10.0.x'
+    global-json-file: global.json   # or dotnet-version: '11.0.x'
 
 - name: Sign with SignRelay
   uses: nefarius/SignRelay@v1
@@ -46,7 +46,7 @@ Pin a release tag or a floating major tag once you maintain `v1`:
     output: ./signed
     # in-place: true   # mutually exclusive with output
     # timeout: '00:45:00'
-    # tool-version: '1.2.3'   # pin Nefarius.Tools.SignRelay
+    # tool-version: '1.2.3'   # pin the CLI; required on a runner without .NET 11
 ```
 
 Dry-run (no network) to validate globs and args:
@@ -63,6 +63,8 @@ Dry-run (no network) to validate globs and args:
 
 Action inputs: `server`, `token`, `files` (multiline; **globs expanded by the action**, including `**` globstar), `output` \| `in-place`, `timeout`, `tool-version`, `dry-run`, `allow-insecure`, `skip-tool-install`.
 
+**`tool-version` on reused runners:** A newer global `Nefarius.Tools.SignRelay` may already be installed. `dotnet tool update` does not downgrade; setting `tool-version` to an older .NET 10 build after a net11 install leaves an unrunnable CLI until you `dotnet tool uninstall -g Nefarius.Tools.SignRelay`, use a clean tool path, or `skip-tool-install` with a compatible `signrelay` earlier on `PATH` (uninstall the global tool if its shim would otherwise win).
+
 Outputs: `signed-count`, `output-path`.
 
 ## MSBuild
@@ -78,6 +80,8 @@ Install the CLI on the agent/runner first:
 ```bash
 dotnet tool install --global Nefarius.Tools.SignRelay
 ```
+
+If a stale global shim under `~/.dotnet/tools` is newer than your runtime (for example net11 after rollback to .NET 10), set `/p:SignRelayToolPath=/full/path/to/signrelay` — the MSBuild targets prefer that shim file over a compatible `signrelay` on `PATH` when `SignRelayToolPath` is unset.
 
 Enable only in CI (default is off so local builds never hit the network):
 
