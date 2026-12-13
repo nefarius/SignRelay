@@ -77,6 +77,7 @@ runs:
         }
 
     - name: Install SignRelay CLI
+      id: cli
       shell: pwsh
       env:
         SIGN_RELAY_SKIP_TOOL_INSTALL: ${{ inputs.skip-tool-install }}
@@ -124,6 +125,7 @@ runs:
             $cli = $cmd.Source
           }
           "SIGN_RELAY_CLI=$cli" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "signrelay-cli=$cli" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           $env:SIGN_RELAY_CLI = $cli
         }
 
@@ -182,14 +184,8 @@ runs:
             if (-not $sdk11StagingDir) {
               $sdk11StagingDir = Join-Path (Get-Location) '.signrelay-action-sdk11-staging'
               New-Item -ItemType Directory -Force -Path $sdk11StagingDir | Out-Null
-              @'
-{
-  "sdk": {
-    "version": "11.0.100",
-    "rollForward": "latestMajor"
-  }
-}
-'@ | Set-Content -LiteralPath (Join-Path $sdk11StagingDir 'global.json') -Encoding utf8
+              '{"sdk":{"version":"11.0.100","rollForward":"latestMajor"}}' |
+                Set-Content -LiteralPath (Join-Path $sdk11StagingDir 'global.json') -Encoding utf8
             }
             Push-Location $sdk11StagingDir
             try { & $dotnetForTool @toolArgs }
@@ -225,6 +221,7 @@ runs:
       id: submit
       shell: pwsh
       env:
+        SIGN_RELAY_CLI: ${{ steps.cli.outputs.signrelay-cli }}
         SIGN_RELAY_CI_TOKEN: ${{ inputs.token }}
         # Prefer env over a PowerShell @'...'@ here-string: the closing '@ must be
         # column-0, which terminates a YAML | block and breaks action.yml parsing.
