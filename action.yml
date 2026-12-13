@@ -101,11 +101,17 @@ runs:
         # net11.0, and a .NET 10 host cannot run it. Pinning the action tag does
         # not pin the CLI, so fail here instead of at a later tool-install error.
         if (-not $version) {
-          $sdkVersion = (dotnet --version).Trim()
-          $hostMajor = 0
-          if ($sdkVersion -match '^(\d+)') { $hostMajor = [int]$Matches[1] }
-          if ($hostMajor -lt 11) {
-            Write-Error "Latest Nefarius.Tools.SignRelay requires .NET 11 or newer (this runner has SDK $sdkVersion). Pinning this action does not pin the CLI. Install .NET 11+ (actions/setup-dotnet with dotnet-version: 11.0.x or newer), or set tool-version to a release built for this runtime."
+          # dotnet --version follows the consumer workspace global.json; inspect every
+          # installed SDK instead so a repo pinned to SDK 10 does not hide SDK 11+.
+          $hasSdk11Plus = $false
+          foreach ($line in (& dotnet --list-sdks 2>$null)) {
+            if ($line -match '^(\d+)\.') {
+              if ([int]$Matches[1] -ge 11) { $hasSdk11Plus = $true; break }
+            }
+          }
+          if (-not $hasSdk11Plus) {
+            $activeSdk = (dotnet --version).Trim()
+            Write-Error "Latest Nefarius.Tools.SignRelay requires at least one installed .NET SDK 11 or newer (active SDK from this workspace: $activeSdk). Pinning this action does not pin the CLI. Install a .NET 11+ SDK (actions/setup-dotnet), or set tool-version to a release built for your runtime."
             exit 1
           }
         }
