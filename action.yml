@@ -94,7 +94,7 @@ runs:
             if ([string]::IsNullOrWhiteSpace($entry)) { continue }
             if ($IsWindows -or $env:OS -match 'Windows') {
               if ($entry.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase)) { return $true }
-            } elseif ($entry -eq $toolsDir) { return $true }
+            } elseif ($entry.Equals($toolsDir, [StringComparison]::Ordinal)) { return $true }
           }
           return $false
         }
@@ -103,10 +103,11 @@ runs:
           if ($IsWindows -or $env:OS -match 'Windows') {
             $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::OrdinalIgnoreCase) }
           } else {
-            $entries = $entries | Where-Object { $_ -ne $toolsDir }
+            $entries = $entries | Where-Object { -not $_.Equals($toolsDir, [StringComparison]::Ordinal) }
           }
           $env:PATH = "$toolsDir$pathSep$($entries -join $pathSep)"
           "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $toolsDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
         }
 
         $skip = "$env:SIGN_RELAY_SKIP_TOOL_INSTALL".ToLowerInvariant() -eq 'true'
@@ -154,17 +155,45 @@ runs:
             exit 1
           }
           $dotnetForTool = $sdkHost
-          Write-Host "Using $dotnetForTool for tool install (bypasses workspace global.json SDK pin)."
+          Write-Host "Using $dotnetForTool for tool install outside the workspace so global.json does not select the SDK."
+        }
+        $installOutsideWorkspace = (-not $version) -and ($dotnetForTool -ne 'dotnet')
+        $nugetConfigArgs = @()
+        if ($installOutsideWorkspace) {
+          $probe = [System.IO.DirectoryInfo](Get-Location).ProviderPath
+          while ($probe) {
+            $cfg = Get-ChildItem -LiteralPath $probe.FullName -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -ieq 'nuget.config' } | Select-Object -First 1
+            if ($cfg) {
+              $nugetConfigArgs = @('--configfile', $cfg.FullName)
+              break
+            }
+            $probe = $probe.Parent
+          }
+        }
+        function Invoke-GlobalDotNetTool([string[]]$toolArgs) {
+          if ($installOutsideWorkspace) {
+            $outside = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP }
+              elseif ($env:TEMP) { $env:TEMP }
+              elseif ($env:TMPDIR) { $env:TMPDIR }
+              elseif ($IsWindows -or $env:OS -match 'Windows') { $env:SystemRoot }
+              else { '/tmp' }
+            Push-Location $outside
+            try { & $dotnetForTool @nugetConfigArgs @toolArgs }
+            finally { Pop-Location }
+          } else {
+            & $dotnetForTool @toolArgs
+          }
         }
         $pkg = 'Nefarius.Tools.SignRelay'
         $args = @('tool', 'install', '--global', $pkg)
         if ($version) { $args += @('--version', $version) }
 
-        & $dotnetForTool @args
+        Invoke-GlobalDotNetTool $args
         if ($LASTEXITCODE -ne 0) {
           $update = @('tool', 'update', '--global', $pkg)
           if ($version) { $update += @('--version', $version) }
-          & $dotnetForTool @update
+          Invoke-GlobalDotNetTool $update
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Failed to install or update $pkg"
             exit 1
