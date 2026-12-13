@@ -105,7 +105,7 @@ runs:
           $sdkHost = $null
           $bestSdkVersion = [version]'0.0.0'
           foreach ($line in (& dotnet --list-sdks 2>$null)) {
-            if ($line -notmatch '^(\d+\.\d+\.\d+)\s+\[(.+)\]') { continue }
+            if ($line -notmatch '^(\d+\.\d+\.\d+)(?:-[^\s\[]+)?\s+\[(.+)\]') { continue }
             $verText = $Matches[1]
             $sdkDir = $Matches[2]
             if ($verText -notmatch '^(\d+)\.' -or [int]$Matches[1] -lt 11) { continue }
