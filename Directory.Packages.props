@@ -29,7 +29,7 @@
     <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <!-- CLI -->
-    <PackageVersion Include="System.CommandLine" Version="3.0.0" />
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <!-- Transitive pin: bundle_e_sqlite3 3.0.5 depends on SQLite 3.53.4
          (SQLite >= 3.53.4), not SQLitePCLRaw.lib.e_sqlite3 2.1.11
          (CVE-2025-6965 / GHSA-2m69-gcr7-jv3q). -->
